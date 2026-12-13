@@ -22,6 +22,7 @@ target := A_ScriptDir "\detect.png"
 targetWidth := 27
 targetHeight := 24
 target2 := A_ScriptDir "\detect2.png"   ; optional fallback, checked only if detect.png isn't found
+target3 := A_ScriptDir "\detect3.png"   ; optional 2nd fallback, checked only if detect.png and detect2.png aren't found
 matchIdx := 1
 bunnyFile := A_ScriptDir "\bunny.png"
 
@@ -168,7 +169,7 @@ Render() {
     if (status = "running") {
         dotRgb := 0x7CF2B0, title := "Running", sub := "Scanning the screen for detect.png  ·  F8 to stop & show"
     } else if (status = "clicking") {
-        dotRgb := 0xFF5FA8, title := (matchIdx = 2) ? "Fallback match  ·  clicking" : "Match found  ·  clicking", sub := "Moving cursor & clicking target  ·  F8 to stop & show"
+        dotRgb := 0xFF5FA8, title := (matchIdx > 1) ? "Fallback " (matchIdx - 1) " match  ·  clicking" : "Match found  ·  clicking", sub := "Moving cursor & clicking target  ·  F8 to stop & show"
     } else {
         dotRgb := 0xD9B3C9, title := "Stopped", sub := "Ready  ·  press Start or F8 to run & minimize"
     }
@@ -185,7 +186,8 @@ Render() {
     StrokeEllipse(53, 237, 18, 18, Col(230, white), 1.6)
     FillEllipse(59, 243, 6, 6, Col(255, 0xFF8CC6))
     GText("detect.png", 96, 223, 300, 22, 15, true, Col(255, white))
-    GText(FileExist(target2) ? "full-screen match  ·  fallback detect2.png ready" : "full-screen match  ·  optional fallback: detect2.png", 96, 246, 335, 18, 12, false, Col(200, soft))
+    fbCount := (FileExist(target2) ? 1 : 0) + (FileExist(target3) ? 1 : 0)
+    GText(fbCount ? "full-screen match  ·  " fbCount " fallback" (fbCount > 1 ? "s" : "") " ready" : "full-screen match  ·  optional: detect2.png, detect3.png", 96, 246, 335, 18, 12, false, Col(200, soft))
     if FileExist(target) {
         chipText := "READY", chipRgb := 0x7CF2B0
     } else {
@@ -767,7 +769,7 @@ ToggleMacro() {
 
 ; -------------------- IMAGE SEARCH LOOP --------------------
 ScanForHand() {
-    global target, target2, running, busy, moveSpeed, hoverDelay, clickCooldown, matchIdx
+    global target, target2, target3, running, busy, moveSpeed, hoverDelay, clickCooldown, matchIdx
 
     if (!running || busy)
         return
@@ -776,8 +778,9 @@ ScanForHand() {
     try {
         found := 0
         fx := 0, fy := 0
-        ; 1) detect.png first, 2) detect2.png as fallback
-        for idx, img in [target, target2] {
+        ; detect.png first, then detect2.png, then detect3.png
+        imgs := [target, target2, target3]
+        for idx, img in imgs {
             if !FileExist(img)
                 continue
             if ImageSearch(&fx, &fy, 0, 0, A_ScreenWidth, A_ScreenHeight, "*0 " img) {
@@ -790,7 +793,7 @@ ScanForHand() {
             if !running
                 return
 
-            size := GetImageSize(found = 1 ? target : target2)
+            size := GetImageSize(imgs[found])
             matchIdx := found
             SetStatusUI("clicking")
             tx := fx + Floor(size[1] / 2)
